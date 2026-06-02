@@ -161,3 +161,24 @@ This project was inspired by or utilizes concepts discussed in the following res
   year={2024}
 }
 ```
+
+## Cross-View Spatial Evaluation — adapted from CrossView Suite
+
+The evaluation stage reports a **cross-view** axis on top of each benchmark's
+native categories. Items that ship two or more images of a scene (and MindCube's
+multi-view settings) are only answerable by relating viewpoints, so
+`vqasynth/cross_view_eval.py` tags every scored item as `single-view` or
+`cross-view` and, for cross-view items, which facet it probes — viewpoint
+change, object correspondence, visibility/occlusion, geometry, or interaction.
+`BenchmarkRunner.score`/`run` then emit `cross_view_accuracy`,
+`by_view_structure`, and `by_cross_view_task` breakdowns, surfacing whether a
+model has actually moved from single-view perception toward cross-view spatial
+intelligence rather than hiding it inside one overall number.
+
+This delivers the core evaluation insight of *CrossView Suite: Harnessing
+Cross-view Spatial Intelligence of MLLMs with Dataset, Model and Benchmark*
+(CrossViewBench) — measuring cross-view reasoning as a distinct, structured axis
+— applied to the spatial-reasoning benchmarks the repo already hosts. It is a
+pure eval/metric addition: no new dataset, trainer, or model loader.
+
+Contributed via [Remyx Recommendation](https://engine.remyx.ai).
