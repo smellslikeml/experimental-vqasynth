@@ -15,6 +15,11 @@ from collections import defaultdict
 from datasets import load_dataset
 from huggingface_hub import hf_hub_download
 
+from vqasynth.cross_view_eval import (
+    classify_cross_view_task,
+    classify_view_structure,
+    summarize_cross_view,
+)
 from vqasynth.evaluation import (
     classify_question,
     extract_option,
@@ -532,6 +537,8 @@ class BenchmarkRunner:
                 "category": item["category"],
                 "subcategory": item["subcategory"],
                 "question_type": item["question_type"],
+                "view_structure": classify_view_structure(item),
+                "cross_view_task": classify_cross_view_task(item),
             })
 
             all_scores.append(score)
@@ -541,12 +548,20 @@ class BenchmarkRunner:
         def _agg(scores):
             return {"accuracy": sum(scores) / len(scores) if scores else 0.0, "count": len(scores)}
 
+        # Cross-view evaluation axis (CrossViewBench): segment accuracy by
+        # single-view vs cross-view items and by cross-view task facet.
+        cross_view = summarize_cross_view(per_item)
+
         return {
             "benchmark": benchmark_name,
             "overall_accuracy": _agg(all_scores)["accuracy"],
             "total": len(all_scores),
+            "cross_view_accuracy": cross_view["cross_view_accuracy"],
+            "cross_view_total": cross_view["cross_view_total"],
             "by_category": {cat: _agg(s) for cat, s in sorted(category_scores.items())},
             "by_subcategory": {sub: _agg(s) for sub, s in sorted(subcategory_scores.items())},
+            "by_view_structure": cross_view["by_view_structure"],
+            "by_cross_view_task": cross_view["by_cross_view_task"],
             "per_item": per_item,
         }
 
@@ -581,8 +596,12 @@ class BenchmarkRunner:
             report["benchmarks"][result["benchmark"]] = {
                 "overall_accuracy": result["overall_accuracy"],
                 "total": result["total"],
+                "cross_view_accuracy": result["cross_view_accuracy"],
+                "cross_view_total": result["cross_view_total"],
                 "by_category": result["by_category"],
                 "by_subcategory": result["by_subcategory"],
+                "by_view_structure": result["by_view_structure"],
+                "by_cross_view_task": result["by_cross_view_task"],
             }
             report["summary"][result["benchmark"]] = result["overall_accuracy"]
 
@@ -640,6 +659,16 @@ def format_benchmark_report(report):
         lines.append("")
         lines.append(f"--- {bname} ---")
         lines.append(f"  Overall: {bdata['overall_accuracy']:.1%} ({bdata['total']} samples)")
+
+        cv_total = bdata.get("cross_view_total", 0)
+        if cv_total:
+            lines.append(
+                f"  Cross-view: {bdata['cross_view_accuracy']:.1%} ({cv_total} samples)"
+            )
+            for task, tdata in bdata.get("by_cross_view_task", {}).items():
+                lines.append(
+                    f"    {task:<24} {tdata['accuracy']:>9.1%} {tdata['count']:>8}"
+                )
 
         if bdata.get("by_category"):
             lines.append("")
