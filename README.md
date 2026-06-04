@@ -161,3 +161,21 @@ This project was inspired by or utilizes concepts discussed in the following res
   year={2024}
 }
 ```
+
+## Degradation Robustness — adapted from SpaceDG: Benchmarking Spatial Intelligence under Visual Degradation
+
+Real-world images are rarely pristine: motion blur, low light, weather, lens
+distortion, and compression artifacts all degrade visual input. *SpaceDG*
+([arXiv:2605.22536](https://arxiv.org/abs/2605.22536v1)) shows these
+degradations consistently and substantially impair the spatial reasoning of
+MLLMs — a robustness gap that clean-input benchmarks miss.
+
+VQASynth's evaluation stage now measures that gap. `vqasynth/degradation_robustness.py`
+tags each scored benchmark item with a visual-degradation type, and the
+`BenchmarkRunner` reports a per-degradation accuracy breakdown plus a single
+`robustness_gap` metric (clean accuracy minus pooled accuracy under degraded
+inputs). A `spacedg` loader/scorer registers the degradation-aware SpaceDG-Bench
+alongside the existing benchmarks. We adopt SpaceDG's diagnostic result, not its
+3DGS degradation-synthesis engine or its 1M-pair training set.
+
+Contributed via [Remyx Recommendation](https://engine.remyx.ai).

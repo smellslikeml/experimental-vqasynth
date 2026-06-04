@@ -15,6 +15,12 @@ from collections import defaultdict
 from datasets import load_dataset
 from huggingface_hub import hf_hub_download
 
+from vqasynth.degradation_robustness import (
+    classify_degradation,
+    load_spacedg,
+    score_spacedg_item,
+    summarize_robustness,
+)
 from vqasynth.evaluation import (
     classify_question,
     extract_option,
@@ -339,6 +345,7 @@ BENCHMARK_LOADERS = {
     "omnispatial": load_omnispatial,
     "space10": load_space10,
     "mindcube": load_mindcube,
+    "spacedg": load_spacedg,
 }
 
 
@@ -450,6 +457,7 @@ BENCHMARK_SCORERS = {
     "omnispatial": _score_omnispatial_item,
     "space10": _score_space10_item,
     "mindcube": _score_mindcube_item,
+    "spacedg": score_spacedg_item,
 }
 
 
@@ -532,6 +540,7 @@ class BenchmarkRunner:
                 "category": item["category"],
                 "subcategory": item["subcategory"],
                 "question_type": item["question_type"],
+                "degradation": classify_degradation(item),
             })
 
             all_scores.append(score)
@@ -541,12 +550,16 @@ class BenchmarkRunner:
         def _agg(scores):
             return {"accuracy": sum(scores) / len(scores) if scores else 0.0, "count": len(scores)}
 
+        robustness = summarize_robustness(per_item)
+
         return {
             "benchmark": benchmark_name,
             "overall_accuracy": _agg(all_scores)["accuracy"],
             "total": len(all_scores),
             "by_category": {cat: _agg(s) for cat, s in sorted(category_scores.items())},
             "by_subcategory": {sub: _agg(s) for sub, s in sorted(subcategory_scores.items())},
+            "by_degradation": robustness["by_degradation"],
+            "robustness_gap": robustness["robustness_gap"],
             "per_item": per_item,
         }
 
@@ -583,6 +596,8 @@ class BenchmarkRunner:
                 "total": result["total"],
                 "by_category": result["by_category"],
                 "by_subcategory": result["by_subcategory"],
+                "by_degradation": result["by_degradation"],
+                "robustness_gap": result["robustness_gap"],
             }
             report["summary"][result["benchmark"]] = result["overall_accuracy"]
 
