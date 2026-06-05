@@ -161,3 +161,27 @@ This project was inspired by or utilizes concepts discussed in the following res
   year={2024}
 }
 ```
+
+## Vertical-Distance Entanglement Gap — adapted from "Why Far Looks Up: Probing Spatial Representation in Vision-Language Models"
+
+[Why Far Looks Up](https://arxiv.org/abs/2605.30161v1) shows that VLMs tend to
+conflate *vertical image position* with *distance*, mirroring the perspective
+bias of natural photographs ("things higher in the frame are usually farther
+away"). This produces a measurable accuracy gap between **perspective-consistent**
+examples (where the correct answer follows the `higher == farther` prior) and
+**counter-heuristic** examples (where it breaks it).
+
+`vqasynth/perspective_bias.py` operationalizes that headline measurement as a
+diagnostic over the items already scored by the evaluation stage. Both spatial
+axes the paper entangles are first-class relations in VQASynth's prompt
+templates (`above`/`below` vs. `behind`/`in front`/`closer to viewer`), so each
+scored item is tagged `consistent` / `counter` / `neutral`, and
+`BenchmarkRunner.score` now reports a `perspective_bias` block with the
+entanglement gap = `accuracy(consistent) - accuracy(counter)`. A large positive
+gap is the bias signature; it lets the team verify that VQASynth's synthetic
+data and the models trained on it help *mitigate* rather than *reinforce* the
+shortcut. `make_contrastive_pair` builds the minimal contrastive partner of a
+statement (mirroring the paper's SpatialTunnel construction) for assembling
+counter-heuristic probes.
+
+Contributed via [Remyx Recommendation](https://engine.remyx.ai).

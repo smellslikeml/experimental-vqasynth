@@ -25,6 +25,7 @@ from vqasynth.evaluation import (
     score_distance_mra,
     score_yes_no,
 )
+from vqasynth.perspective_bias import entanglement_gap, label_perspective
 
 
 def _ensure_zip_extracted(repo_id, filename, repo_type="dataset"):
@@ -512,6 +513,7 @@ class BenchmarkRunner:
         category_scores = defaultdict(list)
         subcategory_scores = defaultdict(list)
         all_scores = []
+        perspective_scores = []  # (label, score) for vertical-distance gap
 
         for item in items:
             pred = pred_map.get(item["id"], "")
@@ -526,12 +528,19 @@ class BenchmarkRunner:
             if score is None:
                 score = 0.0
 
+            # Tag whether the item follows or breaks the vertical-distance
+            # ("higher == farther") shortcut, so we can surface the entanglement
+            # gap from "Why Far Looks Up" alongside the native accuracy.
+            perspective = label_perspective(item["question"], item.get("answer", ""))
+            perspective_scores.append((perspective, score))
+
             per_item.append({
                 "id": item["id"],
                 "score": score,
                 "category": item["category"],
                 "subcategory": item["subcategory"],
                 "question_type": item["question_type"],
+                "perspective": perspective,
             })
 
             all_scores.append(score)
@@ -547,6 +556,7 @@ class BenchmarkRunner:
             "total": len(all_scores),
             "by_category": {cat: _agg(s) for cat, s in sorted(category_scores.items())},
             "by_subcategory": {sub: _agg(s) for sub, s in sorted(subcategory_scores.items())},
+            "perspective_bias": entanglement_gap(perspective_scores),
             "per_item": per_item,
         }
 
@@ -583,6 +593,7 @@ class BenchmarkRunner:
                 "total": result["total"],
                 "by_category": result["by_category"],
                 "by_subcategory": result["by_subcategory"],
+                "perspective_bias": result["perspective_bias"],
             }
             report["summary"][result["benchmark"]] = result["overall_accuracy"]
 
@@ -640,6 +651,14 @@ def format_benchmark_report(report):
         lines.append("")
         lines.append(f"--- {bname} ---")
         lines.append(f"  Overall: {bdata['overall_accuracy']:.1%} ({bdata['total']} samples)")
+
+        pb = bdata.get("perspective_bias")
+        if pb and pb.get("gap") is not None:
+            lines.append(
+                f"  Vertical-distance entanglement gap: {pb['gap']:+.1%} "
+                f"(consistent {pb['consistent']['accuracy']:.1%} / "
+                f"counter {pb['counter']['accuracy']:.1%})"
+            )
 
         if bdata.get("by_category"):
             lines.append("")
